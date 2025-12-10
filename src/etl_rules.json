@@ -1,0 +1,152 @@
+[
+  {
+    "source_name": "ingest_printers_flat",
+    "target_table": "silver_printers",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=printer/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.orgId as org_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "col.payload.printerInfo.model as model",
+      "col.payload.printerInfo.systemSkuNumber as sku",
+      "col.payload.printerInfo.serialNumberHash as serial_hash",
+      "col.payload.countersInfo.totalPageCount as total_pages"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "event_timestamp"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_printer_cartridges_array",
+    "target_table": "silver_printer_cartridges",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=printer/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "inline(col.payload.suppliesInfo.cartridges)"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "event_timestamp", "model", "serialNumber"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_printer_trays_array",
+    "target_table": "silver_printer_trays",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=printer/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "inline(col.payload.suppliesInfo.trays)"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "event_timestamp", "trayId"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_notebook_metrics_facts",
+    "target_table": "silver_notebook_metrics",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=notebook/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "col.payload.computerInfo.totalInstalledPhysicalMemory as ram_bytes_total"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "event_timestamp"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_notebook_specs_dim",
+    "target_table": "silver_notebook_specs",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=notebook/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "col.payload.computerInfo.manufacturer as manufacturer",
+      "col.payload.computerInfo.model as model",
+      "col.payload.cpuInfo.name as cpu_model",
+      "col.payload.osInfo.name as os_name",
+      "col.payload.osInfo.version as os_version",
+      "col.payload.biosInfo.version as bios_version",
+      "element_at(filter(col.payload.uefiVariablesInfo.variables, x -> x.name = 'SecureBoot'), 1).rawValueBase64 as secure_boot_status",
+      "md5(concat(col.payload.computerInfo.model, col.payload.cpuInfo.name, col.payload.osInfo.version)) as hardware_hash"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "hardware_hash"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_notebook_disks_array",
+    "target_table": "silver_notebook_disks",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=notebook/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "inline(col.payload.storageInfo.physicalDisksInSystem)"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "event_timestamp", "model"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_notebook_uefi_array",
+    "target_table": "silver_notebook_uefi",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=notebook/",
+    "format": "json",
+    "multiline": true,
+    "explode_field": "data.devices",
+    "mappings": [
+      "col.anonymizedDeviceId as device_id",
+      "col.payload.programRuntimeInfo.dataCaptureDateTimeUtc as event_timestamp",
+      "inline(col.payload.uefiVariablesInfo.variables)"
+    ],
+    "deduplication": {
+      "enabled": true,
+      "keys": ["device_id", "event_timestamp", "name"],
+      "order_by_desc": "event_timestamp"
+    }
+  },
+  {
+    "source_name": "ingest_sensors_csv",
+    "target_table": "silver_sensors",
+    "input_path": "s3://wsas-medallion-poc-901207488135-us-east-1/bronze/telemetry/device_type=sensor/",
+    "format": "csv",
+    "mappings": [
+      "sensor_id as device_id",
+      "reading_time as event_timestamp",
+      "cast(temp as double) as temperature",
+      "cast(rpm as int) as rotation_speed"
+    ],
+    "deduplication": { "enabled": false }
+  }
+]
